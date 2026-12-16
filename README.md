@@ -17,7 +17,7 @@
 ## Публикация (GitHub Pages)
 1. Репозиторий (публичный, для бесплатных Pages), всё содержимое этой папки в ветку `main`.
 2. Settings → Pages → Source: GitHub Actions.
-3. Workflow «Дневник: гороскоп и публикация» запускается при push и по расписанию.
+3. Workflow «Дневник — гороскоп и публикация» запускается при push и по расписанию.
 
 ## Синхронизация (Google Cloud, проект moi-dela)
 1. APIs & Services → Library → Google Drive API (уже включён для «Моих дел»).
