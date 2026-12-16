@@ -1,0 +1,16 @@
+{
+  "name": "Дневник Анастасии Преннель",
+  "short_name": "Дневник",
+  "description": "Живая хроника дня, быстрые заметки и мягкая настройка состояния.",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FDF4F6",
+  "theme_color": "#FDF4F6",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
