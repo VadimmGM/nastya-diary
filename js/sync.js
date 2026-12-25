@@ -3,7 +3,7 @@
 // их видит только этот дневник, в обычном списке файлов Диска их нет.
 // Запускается только по кнопке.
 import { GOOGLE_CLIENT_ID } from './config.js';
-import { getMeta, setMeta, allDays, saveMergedDay, allOporyRaw, mergeOpory } from './db.js';
+import { getMeta, setMeta, allDays, saveMergedDay, allOporyRaw, mergeOpory, getCfgRaw, mergeCfg, allGoalsRaw, mergeGoals } from './db.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const API = 'https://www.googleapis.com/drive/v3';
@@ -83,6 +83,8 @@ export async function sync(onStep = () => {}) {
       onStep('Забираю записи с других устройств…');
       const obj = await (await api(s.token, `${API}/files/${f.id}?alt=media`)).json();
       if (name === 'opory.json') { await mergeOpory(obj.opory || []); }
+      else if (name === 'cfg.json') { await mergeCfg(obj.cfg || {}); }
+      else if (name === 'goals.json') { await mergeGoals(obj.goals || []); }
       else if (name.startsWith('day-')) { await saveMergedDay(obj); remoteDays.set(obj.date, strip(obj)); }
       s.seen[name] = ru; pulled++;
     }
@@ -104,6 +106,23 @@ export async function sync(onStep = () => {}) {
       const u = Date.now();
       await upload(s.token, remote.get('opory.json'), 'opory.json', { opory }, u);
       s.pushed.__opory = ou; s.seen['opory.json'] = String(u); pushed++;
+    }
+
+    // настройки экрана и сфер
+    const cfg = await getCfgRaw();
+    const cu = Object.values(cfg).reduce((m, x) => Math.max(m, (x && x.t) || 0), 0);
+    if (cu > (s.pushed.__cfg || 0)) {
+      const u = Date.now();
+      await upload(s.token, remote.get('cfg.json'), 'cfg.json', { cfg }, u);
+      s.pushed.__cfg = cu; s.seen['cfg.json'] = String(u); pushed++;
+    }
+    // цели и желания
+    const goals = await allGoalsRaw();
+    const gu = goals.reduce((m, g) => Math.max(m, g.t || 0), 0);
+    if (gu > (s.pushed.__goals || 0)) {
+      const u = Date.now();
+      await upload(s.token, remote.get('goals.json'), 'goals.json', { goals }, u);
+      s.pushed.__goals = gu; s.seen['goals.json'] = String(u); pushed++;
     }
 
     s.last = Date.now();

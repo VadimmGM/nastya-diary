@@ -1,9 +1,9 @@
 // Офлайн-работа: сохраняет само приложение на устройстве.
 // Модель ИИ хранит отдельно библиотека WebLLM, гороскоп берётся из сети, когда она есть.
-const V = 'diary-v4';
+const V = 'diary-v5';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
-  'js/app.js', 'js/db.js', 'js/ai.js', 'js/fallback.js', 'js/audio.js', 'js/sync.js', 'js/config.js', 'js/llm-worker.js',
+  'js/app.js', 'js/db.js', 'js/ai.js', 'js/fallback.js', 'js/audio.js', 'js/sync.js', 'js/config.js', 'js/spheres.js', 'js/goals.js', 'js/llm-worker.js',
   'vendor/web-llm.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'
 ];
 self.addEventListener('install', e => {

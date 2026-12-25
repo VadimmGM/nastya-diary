@@ -4,13 +4,15 @@ import * as AI from './ai.js';
 import * as FB from './fallback.js';
 import * as AU from './audio.js';
 import * as SY from './sync.js';
+import * as SP from './spheres.js';
+import * as GO from './goals.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const app = $('#app'), tabs = $('#tabs');
+const app = $('#app'), tabs = $('#tabs'), side = $('#side');
 
 let aiText = '';
-const S = { view: 'today', date: DB.localDate(), openedOn: DB.localDate(), day: null, mode: 'free', event: null, crane: null, month: null, onb: 0, horo: null, opora: null };
+const S = { editing: false, planOpen: false, focus: null, gkind: 'goal', gopen: null, view: 'today', date: DB.localDate(), openedOn: DB.localDate(), day: null, mode: 'free', event: null, crane: null, month: null, onb: 0, horo: null, opora: null };
 
 const MOODS = ['Спокойно', 'Светло', 'Нежно', 'Воодушевлённо', 'Устала', 'Тревожно', 'Задумчиво'];
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -27,7 +29,10 @@ const I = {
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5l11 7-11 7z"/></svg>',
   stop: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>',
   left: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg>',
-  right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5l7 7-7 7"/></svg>'
+  right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5l7 7-7 7"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
+  target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>',
+  medal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 3l2.5 6M16 3l-2.5 6"/><circle cx="12" cy="15" r="5.5"/><path d="M12 12.5l.9 1.8 2 .3-1.4 1.4.3 2-1.8-.9-1.8.9.3-2-1.4-1.4 2-.3z" stroke-width="1.1"/></svg>'
 };
 
 // ---------- мелочи ----------
@@ -62,7 +67,7 @@ function saveSoon() { clearTimeout(saveT); saveT = setTimeout(() => DB.putDay(S.
 function flush() { if (saveT) { clearTimeout(saveT); saveT = null; DB.putDay(S.day); } }
 const liveNotes = () => (S.day.notes || []).filter(n => !n.deleted);
 const livePhotos = () => (S.day.photos || []).filter(p => !p.deleted);
-function dayEmpty(d) { return !Object.values(d.f || {}).some(x => x && x.v) && !(d.notes || []).some(n => !n.deleted) && !(d.photos || []).some(p => !p.deleted); }
+function dayEmpty(d) { return !SP.dayHasEntry(d); }
 const isToday = () => S.date === DB.localDate();
 const mic = target => SR ? `<button class="icon" data-act="mic" data-target="${target}" aria-label="Надиктовать">${I.mic}</button>` : '';
 
@@ -74,7 +79,7 @@ const ONB = [
 ];
 
 function renderCover() {
-  tabs.hidden = true;
+  tabs.hidden = true; side.hidden = true;
   app.className = '';
   if (S.onb === 0) {
     app.innerHTML = `<div class="cover"><div>
@@ -104,12 +109,11 @@ function player(name) {
 }
 
 function horoHTML() {
-  if (!isToday()) return '';
-  const h = S.horo, text = h && h.days && h.days[S.date];
-  return `<section class="card horo block" style="margin-top:0"><div class="sign">Весы</div><div>
-    <div class="meta">Гороскоп на сегодня</div>
-    <p>${text ? esc(text) : 'Гороскоп появится, когда телефон будет в интернете.'}</p>
-    ${text && h.source ? `<div class="small" style="margin-top:4px">Источник: ${esc(h.source)}</div>` : ''}</div></section>`;
+  const h = S.horo, text = isToday() && h && h.days && h.days[S.date];
+  return `<div class="horo"><div class="sign">♎︎</div><div>
+    <div class="meta">Весы · гороскоп на ${isToday() ? 'сегодня' : 'сегодня, открой текущий день'}</div>
+    <p>${text ? esc(text) : isToday() ? 'Гороскоп появится, когда телефон будет в интернете.' : 'Гороскоп показывается только на сегодняшнем листе.'}</p>
+    ${text && h.source ? `<div class="small" style="margin-top:4px">Источник: ${esc(h.source)}</div>` : ''}</div></div>`;
 }
 
 function photosHTML() {
@@ -160,28 +164,15 @@ function composerHTML() {
     <button class="icon fill" data-act="add-note" aria-label="Записать">${I.send}</button></div>`;
 }
 
-function renderToday() {
-  tabs.hidden = false; setTabs();
-  const d = S.day, empty = dayEmpty(d), today = isToday();
-  const state = F('state'), practice = AU.MORNING_STATES.includes(state) ? state : 'Спокойствие';
-  app.innerHTML = `
-  <header class="dayhead">
-    <div class="date">${esc(dateLabel(S.date))}</div>
-    ${today ? `<h1>${greet()}, Анастасия.</h1>` : `<h1>Лист этого дня</h1>`}
-    ${today && empty ? `<p class="slogan">С чего начнём этот лист?</p>
-      <div class="quick"><button class="chip" data-act="go" data-to="morning">Записать утреннюю настройку</button>
-      <button class="chip" data-act="go" data-to="manifest">Сформулировать манифест дня</button>
-      <button class="chip" data-act="go" data-to="flowtext">Просто выгрузить мысли</button></div>`
-      : today ? `<p class="slogan">Твой живой ритм, ясные намерения и тишина внутри</p>`
-      : `<div class="quick"><button class="chip" data-act="to-today">Вернуться к сегодня</button></div>`}
-  </header>
-  ${horoHTML()}
-
-  <section class="block accent" id="sec-morning">
-    <h2>Утренняя настройка</h2><p class="sub">1–2 минуты: как ты и чего ждёшь от дня.</p>
+// Карточки дневника (утро, фото, поток, вечер, гороскоп) — в общем наборе карточек
+const EXTRA = {
+  horo: () => ({ body: horoHTML() }),
+  morning: () => {
+    const state = F('state'), practice = AU.MORNING_STATES.includes(state) ? state : 'Спокойствие';
+    return { body: `<p class="sub">1–2 минуты: как ты и чего ждёшь от дня.</p>
     <div class="row" style="align-items:flex-start"><textarea class="grow" id="morning" data-f="morning" placeholder="Как ты сейчас? Чего ждёшь от сегодня?">${esc(F('morning'))}</textarea>${mic('morning')}</div>
     <span class="label">Состояние → Поведение → Шаг</span>
-    <div class="chips">${AU.MORNING_STATES.map(s => `<button class="chip ${s === state ? 'on' : ''}" data-act="state" data-v="${s}">${s}</button>`).join('')}</div>
+    <div class="chips">${AU.MORNING_STATES.map(x => `<button class="chip ${x === state ? 'on' : ''}" data-act="state" data-v="${x}">${x}</button>`).join('')}</div>
     <div class="formula" style="margin-top:10px">
       <input type="text" data-f="state" value="${esc(state)}" placeholder="Состояние: как я хочу себя чувствовать" aria-label="Состояние">
       <input type="text" data-f="behavior" value="${esc(F('behavior'))}" placeholder="Поведение: как я действую сегодня" aria-label="Поведение">
@@ -192,26 +183,17 @@ function renderToday() {
     <span class="label">Манифест дня</span>
     <textarea class="manifest bare" id="manifest" data-f="manifest" rows="2" placeholder="Я действую ясно и спокойно, выбирая главное без лишней суеты.">${esc(F('manifest'))}</textarea>
     <div class="row" style="margin-top:6px"><button class="chip sm" data-act="suggest-manifest">Подсказать формулу</button><span class="grow"></span><button class="icon" data-act="star-manifest" aria-label="Манифест в опоры">${I.star}</button></div>
-    ${player(practice)}
-  </section>
-
-  <section class="block" id="sec-photos">
-    <h2>Фото дня</h2><p class="sub">Кадры, которые хочется сохранить в этом листе.</p>
-    <div class="photos" id="photos">${photosHTML()}</div>
-  </section>
-
-  <section class="block" id="sec-flow">
-    <h2>Поток дня</h2><p class="sub">Пиши или надиктовывай как есть. Время и мягкая метка поставятся сами.</p>
+    ${player(practice)}` };
+  },
+  photos: () => ({ body: `<p class="sub">Кадры, которые хочется сохранить в этом листе.</p><div class="photos" id="photos">${photosHTML()}</div>` }),
+  flow: () => ({ body: `<p class="sub">Пиши или надиктовывай как есть. Время и мягкая метка поставятся сами.</p>
     <div class="chips" style="margin-bottom:10px">
       ${[['fast', '15 сек / На ходу'], ['event', 'Перед событием'], ['crane', 'Стоп-кран']].map(([m, l]) => `<button class="chip ${S.mode === m ? 'on' : ''}" data-act="mode" data-v="${m}">${l}</button>`).join('')}
     </div>
     <div class="composer" id="composer">${composerHTML()}</div>
     <p class="small" id="aistat" style="margin-top:6px"></p>
-    <div class="notes" id="notes">${notesHTML()}</div>
-  </section>
-
-  <section class="block accent" id="sec-evening">
-    <h2>Вечерний итог</h2><p class="sub">Хорошие моменты, благодарность и мягкий переход ко сну.</p>
+    <div class="notes" id="notes">${notesHTML()}</div>` }),
+  evening: () => ({ body: `<p class="sub">Хорошие моменты, благодарность и мягкий переход ко сну.</p>
     <button class="btn soft" data-act="evening">Собрать хорошие моменты дня</button>
     <textarea style="margin-top:10px" id="summary" data-f="summary" placeholder="Здесь соберутся хорошие моменты и опоры дня. Можно дописать своё.">${esc(F('summary'))}</textarea>
     <span class="label">Ключевое настроение дня</span>
@@ -220,9 +202,66 @@ function renderToday() {
     ${[1, 2, 3].map(i => `<input type="text" class="bare" data-f="grat${i}" value="${esc(F('grat' + i))}" placeholder="Сегодня я благодарна за…" aria-label="Благодарность ${i}">`).join('')}
     <span class="label">Настрой на сон</span>
     <textarea data-f="sleep" placeholder="Что я отпускаю сегодня? С каким чувством засыпаю?">${esc(F('sleep'))}</textarea>
-    ${player('Вечер: замедление')}
-  </section>`;
+    ${player('Вечер: замедление')}` })
+};
+
+function scoreHTML() {
+  const v = SP.score(), r = 34, L = 2 * Math.PI * r;
+  return `<div class="score" title="Оценка дня по сферам"><div class="ringbox sm"><svg class="ring" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="${r}" class="rb" stroke-width="7"/><circle cx="42" cy="42" r="${r}" class="rf" stroke-width="7" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - v / 100)).toFixed(1)}" transform="rotate(-90 42 42)"/></svg><div class="rc"><b class="mono">${v}</b></div></div><span class="small">оценка <br>дня</span></div>`;
+}
+function weekHTML() {
+  const wd = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'], today = DB.localDate();
+  return `<div class="weekstrip">${SP.weekDates(S.date).map((d, i) => {
+    const day = d === S.date ? S.day : SP.recent.get(d);
+    return `<button class="wd ${d === S.date ? 'on' : ''} ${d === today ? 'today' : ''}" data-act="open-day" data-date="${d}" aria-label="${esc(dateLabel(d))}"><span>${wd[i]}</span><b>${Number(d.slice(8))}</b><i class="${SP.dayHasEntry(day) ? 'has' : ''}"></i></button>`;
+  }).join('')}</div>`;
+}
+function updateHead() {
+  const a = $('.score'); if (a) a.outerHTML = scoreHTML();
+  const b = $('.weekstrip'); if (b) b.outerHTML = weekHTML();
+}
+const twoCols = () => (app.clientWidth || window.innerWidth) >= 720;
+function cardsHTML() {
+  const ids = SP.visibleOrder();
+  if (!twoCols()) return `<div class="cols one"><div class="col">${ids.map(id => SP.cardHTML(id, EXTRA)).join('')}</div></div>`;
+  const cols = [[], []], w = [0, 0];
+  for (const id of ids) { const k = w[0] <= w[1] ? 0 : 1; cols[k].push(id); w[k] += SP.CARDS[id].w; }
+  return `<div class="cols">${cols.map(l => `<div class="col">${l.map(id => SP.cardHTML(id, EXTRA)).join('')}</div>`).join('')}</div>`;
+}
+
+function renderToday() {
+  tabs.hidden = false; setTabs();
+  const d = S.day, empty = dayEmpty(d), today = isToday();
+  app.className = 'wide';
+  app.innerHTML = `
+  <header class="tophead">
+    <div class="th-l"><div class="date">${esc(dateLabel(S.date))}</div>
+      ${today ? `<h1>${greet()}, Анастасия</h1>` : `<h1>Лист этого дня</h1>`}
+      <p class="slogan">${today ? 'Твой живой ритм, ясные намерения и тишина внутри' : ''}</p></div>
+    <div class="th-r">${weekHTML()}${scoreHTML()}</div>
+  </header>
+  <div class="quickbar"><span class="spark" aria-hidden="true">✦</span><input type="text" id="quick" enterkeyhint="done" placeholder="Расскажи про день: «выпила витамины, 2 стакана, зал»" aria-label="Расскажи про день">${mic('quick')}<button class="qbtn" data-act="quick">Готово</button></div>
+  <div class="toolrow">${!today ? `<button class="pill btnp" data-act="to-today">← К сегодня</button>` : today && empty ? `<button class="pill btnp" data-act="go" data-to="morning">Утренняя настройка</button><button class="pill btnp" data-act="go" data-to="flowtext">Выгрузить мысли</button>` : ''}
+    <span class="grow"></span><button class="pill btnp" data-act="edit-screen">${S.editing ? '✓ Готово' : '✎ Изменить экран'}</button></div>
+  ${S.editing ? `<div class="cols one"><div class="col">${SP.editHTML()}</div></div>` : cardsHTML()}`;
   updateAiStat();
+}
+
+// ---------- цели и медали ----------
+async function renderGoals() {
+  tabs.hidden = false; setTabs(); app.className = 'wide';
+  app.innerHTML = await GO.render();
+}
+async function renderMedals() {
+  tabs.hidden = false; setTabs(); app.className = 'wide';
+  for (const d of await DB.allDays()) if (!SP.recent.has(d.date)) SP.recent.set(d.date, d);
+  const l = SP.medalsList(), got = l.filter(x => x.got);
+  const groups = {};
+  for (const m of l) { const g = m.name.split(':')[0].replace(/^\d.*/, m.icon === '🏋️' ? 'Тренировки' : 'Чтение'); (groups[g] = groups[g] || []).push(m); }
+  app.innerHTML = `<header class="dayhead"><div class="date">Награды</div><h1>Медали</h1>
+    <p class="slogan">${got.length ? `Собрано ${got.length} из ${l.length}. Серия дневника сейчас: ${SP.diaryStreak()}.` : 'Первая медаль — за 3 дня подряд с водой, сном, шагами или привычкой.'}</p></header>
+    <div class="cols1">${Object.entries(groups).map(([g, ms]) => `<section class="gc"><header class="gh"><span class="gi">${ms[0].icon}</span><h3>${esc(g)}</h3><span class="gr"><span class="pill">${ms.filter(x => x.got).length}/${ms.length}</span></span></header>
+      <div class="mgrid">${ms.map(m => `<div class="mtile ${m.got ? 'got' : ''}" title="${esc(m.name)}"><span class="md">${m.icon}</span><span class="small">${esc(m.name.includes(':') ? m.name.split(': ')[1] : m.name)}</span>${m.got ? '' : `<div class="pbar thin"><i style="width:${Math.round(m.prog * 100)}%"></i></div>`}</div>`).join('')}</div></section>`).join('')}</div>`;
 }
 
 function updateAiStat() {
@@ -233,7 +272,7 @@ function updateAiStat() {
 
 // ---------- архив ----------
 async function renderArchive() {
-  tabs.hidden = false; setTabs();
+  tabs.hidden = false; setTabs(); app.className = '';
   const days = (await DB.allDays()).filter(d => !dayEmpty(d));
   const map = new Map(days.map(d => [d.date, d]));
   const pats = FB.patterns(days);
@@ -266,7 +305,7 @@ async function renderArchive() {
 
 // ---------- опоры ----------
 async function renderOpory() {
-  tabs.hidden = false; setTabs();
+  tabs.hidden = false; setTabs(); app.className = '';
   const list = await DB.allOpory();
   app.innerHTML = `<header class="dayhead"><div class="date">Копилка</div><h1>Мои опоры</h1>
       <p class="slogan">Фразы и осознания, к которым можно вернуться в сложный момент.</p></header>
@@ -282,7 +321,7 @@ async function renderOpory() {
 
 // ---------- ещё ----------
 async function renderMore() {
-  tabs.hidden = false; setTabs();
+  tabs.hidden = false; setTabs(); app.className = '';
   const st = AI.status(), last = await SY.lastSync();
   const own = {};
   for (const n of Object.keys(AU.PRACTICES)) own[n] = await AU.hasOwn(n);
@@ -293,9 +332,13 @@ async function renderMore() {
       : st === 'loading' ? '' : `<p style="margin-bottom:12px">ИИ разбирает заметки прямо на устройстве, записи никуда не уходят. Один раз скачивается модель ${AI.modelSize()}, лучше по Wi-Fi.</p>
       <button class="btn" data-act="ai-on">Скачать и включить ИИ</button>`}
   </section>
+  <section class="card block"><h3>Экран «Сегодня»</h3>
+    <p style="margin:6px 0 12px">Порядок карточек-сфер и какие из них показывать.</p>
+    <button class="btn" data-act="edit-screen-more">Изменить экран</button>
+  </section>
   <section class="card block"><h3>Синхронизация</h3>
     <p class="small" style="margin:6px 0 12px">${SY.configured() ? (last ? 'Последний раз: ' + esc(new Date(last).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })) : 'Ещё не было. Нужен вход в Google один раз на каждом устройстве.') : 'Синхронизацию через Google Диск ещё не настроили.'}</p>
-    <p style="margin-bottom:12px">iPhone, iPad и компьютер обмениваются записями через скрытую папку дневника на твоём Google Диске. Только по кнопке.</p>
+    <p style="margin-bottom:12px">iPhone, iPad и компьютер обмениваются записями, сферами и целями через скрытую папку дневника на твоём Google Диске. Только по кнопке.</p>
     <button class="btn" data-act="sync" ${SY.configured() ? '' : 'disabled'}>Синхронизировать</button>
   </section>
   <section class="card block"><h3>Копия дневника</h3>
@@ -321,24 +364,33 @@ function updateAiMore() {
 }
 
 // ---------- навигация ----------
+const NAV = () => [['today', 'Сегодня', I.sun], ['goals', 'Цели', I.target], ['medals', 'Медали', I.medal], ['archive', 'Архив', I.archive], ['opory', 'Опоры', I.heart], ['more', 'Ещё', I.more]];
 function setTabs() {
-  const t = [['today', 'Сегодня', I.today], ['archive', 'Архив', I.archive], ['opory', 'Опоры', I.heart], ['more', 'Ещё', I.more]];
+  const t = NAV();
   tabs.innerHTML = t.map(([v, l, ic]) => `<button class="${S.view === v ? 'on' : ''}" data-tab="${v}">${ic}<span>${l}</span></button>`).join('');
+  side.hidden = false;
+  side.innerHTML = `<div class="brand"><span class="mono-a">А</span><div><b>Дневник</b><span class="small">Анастасия · 2027</span></div></div>
+    ${t.map(([v, l, ic]) => `<button class="${S.view === v ? 'on' : ''}" data-tab="${v}">${ic}<span>${v === 'goals' ? 'Цели 2027' : l}</span></button>`).join('')}`;
 }
 async function go(view) {
   flush();
   S.view = view;
-  if (view === 'today') { if (!S.day || S.day.date !== S.date) S.day = await DB.getDay(S.date); renderToday(); }
+  if (view === 'today') { if (!S.day || S.day.date !== S.date) S.day = await DB.getDay(S.date); await SP.loadRecent(S.date); renderToday(); }
+  else if (view === 'goals') await renderGoals();
+  else if (view === 'medals') await renderMedals();
   else if (view === 'archive') await renderArchive();
   else if (view === 'opory') await renderOpory();
   else if (view === 'more') await renderMore();
   window.scrollTo(0, 0);
 }
-tabs.addEventListener('click', e => {
+function onNav(e) {
   const b = e.target.closest('[data-tab]'); if (!b) return;
   if (b.dataset.tab === 'today' && !isToday()) { S.date = DB.localDate(); S.day = null; }
+  S.editing = false;
   go(b.dataset.tab);
-});
+}
+tabs.addEventListener('click', onNav);
+side.addEventListener('click', onNav);
 
 // ---------- заметки ----------
 async function addNote(text, mode) {
@@ -348,7 +400,8 @@ async function addNote(text, mode) {
   if (mode !== 'fast') n.busy = true;
   S.day.notes.push(n);
   await DB.putDay(S.day);
-  $('#notes').innerHTML = notesHTML();
+  if ($('#notes')) $('#notes').innerHTML = notesHTML();
+  updateHead();
   if (mode === 'fast') return;
   const r = await AI.noteReply(text);
   Object.assign(n, { tag: r.tag, ess: r.essence, rep: r.reply, busy: false, t: DB.now() });
@@ -445,8 +498,11 @@ async function runSync() {
 
 // ---------- события ----------
 app.addEventListener('input', e => {
+  if (SP.onInput(e)) return;
+  if (e.target.matches('[data-g-range]')) { GO.onRange(e); return; }
   const k = e.target.dataset.f; if (!k || !S.day) return;
   DB.setF(S.day, k, e.target.value); saveSoon();
+  if (['morning', 'manifest'].includes(k)) updateHead();
   if (k === 'state') document.querySelectorAll('[data-act=state]').forEach(b => b.classList.toggle('on', b.dataset.v === e.target.value));
 });
 
@@ -471,25 +527,32 @@ app.addEventListener('change', async e => {
 app.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'INPUT') return;
   const act = b.dataset.act, noteEl = b.closest('.note'), nid = noteEl && noteEl.dataset.id;
+  if (act.startsWith('g-')) { await GO.handle(act, b); return; }
+  if (act.startsWith('edit-') && act !== 'edit-screen' && act !== 'edit-screen-more') { if (await SP.handleEdit(act, b)) renderToday(); return; }
+  if (S.day && await SP.handle(act, b)) { updateHead(); return; }
   switch (act) {
+    case 'edit-screen': S.editing = !S.editing; renderToday(); break;
+    case 'edit-screen-more': S.editing = true; S.view = 'today'; await go('today'); break;
+    case 'nav': S.editing = false; go(b.dataset.to); break;
+    case 'quick': await quickSubmit(); break;
     case 'onb-next':
       if (S.onb < 3) { S.onb++; renderCover(); } else { await DB.setMeta('onboarded', true); go('today'); }
       break;
     case 'onb-skip': await DB.setMeta('onboarded', true); go('today'); break;
     case 'replay-onb': S.onb = 0; renderCover(); break;
     case 'go': { const el = document.getElementById(b.dataset.to); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => el.focus(), 350); } break; }
-    case 'to-today': S.date = DB.localDate(); S.day = null; go('today'); break;
+    case 'to-today': S.date = DB.localDate(); S.day = null; S.planOpen = false; go('today'); break;
     case 'state': {
       const v = F('state') === b.dataset.v ? '' : b.dataset.v;
       DB.setF(S.day, 'state', v); saveSoon();
       document.querySelectorAll('[data-act=state]').forEach(x => x.classList.toggle('on', x.dataset.v === v));
       const inp = app.querySelector('input[data-f=state]'); if (inp) inp.value = v;
-      const pl = $('#sec-morning .player'); if (pl && !AU.nowPlaying()) pl.outerHTML = player(AU.MORNING_STATES.includes(v) ? v : 'Спокойствие');
+      const pl = $('[data-card=morning] .player'); if (pl && !AU.nowPlaying()) pl.outerHTML = player(AU.MORNING_STATES.includes(v) ? v : 'Спокойствие');
       break;
     }
     case 'mood': {
       const v = F('mood') === b.dataset.v ? '' : b.dataset.v;
-      DB.setF(S.day, 'mood', v); saveSoon();
+      DB.setF(S.day, 'mood', v); saveSoon(); updateHead();
       document.querySelectorAll('[data-act=mood]').forEach(x => x.classList.toggle('on', x.dataset.v === v));
       break;
     }
@@ -569,7 +632,7 @@ app.addEventListener('click', async e => {
       const d = new Date(y, m - 1 + Number(b.dataset.d), 1); S.month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       renderArchive(); break;
     }
-    case 'open-day': S.date = b.dataset.date; S.day = await DB.getDay(S.date); S.mode = 'free'; S.view = 'today'; renderToday(); window.scrollTo(0, 0); break;
+    case 'open-day': flush(); S.date = b.dataset.date; S.day = await DB.getDay(S.date); S.mode = 'free'; S.planOpen = false; S.view = 'today'; await SP.loadRecent(S.date); renderToday(); window.scrollTo(0, 0); break;
     case 'random-opora': { const l = await DB.allOpory(); S.opora = l.length ? l[Math.floor(Math.random() * l.length)].text : null; renderOpory(); break; }
     case 'add-opora': { const t = $('#newopora').value.trim(); if (!t) break; await DB.putOpora({ id: DB.uid(), text: t, date: DB.localDate(), src: 'own' }); renderOpory(); break; }
     case 'del-opora': {
@@ -585,6 +648,31 @@ app.addEventListener('click', async e => {
     case 'own-del': await AU.removeOwn(b.dataset.name); renderMore(); break;
     case 'mic': dictate(b); break;
   }
+});
+
+// ---------- «Расскажи про день» ----------
+async function quickSubmit() {
+  const inp = $('#quick'); if (!inp) return;
+  const v = inp.value.trim(); if (!v) { inp.focus(); return; }
+  inp.value = '';
+  const r = SP.quick(v);
+  if (r.done.length) { r.touched.forEach(id => SP.refresh(id, EXTRA)); updateHead(); toast('Записала: ' + r.done.join(', ')); }
+  else { await addNote(v, 'free'); toast('Добавила в «Поток дня»'); }
+}
+app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'quick') { e.preventDefault(); quickSubmit(); } });
+
+// ---------- контекст для карточек-сфер и целей ----------
+const CTX = {
+  S, toast, sheet, ask, breathing, saveSoon, extra: EXTRA,
+  onChange: () => updateHead(),
+  rerender: async () => { const y = window.scrollY; await go(S.view); window.scrollTo(0, y); }
+};
+SP.bindDrag(app);
+let lastCols = null;
+window.addEventListener('resize', () => {
+  if (S.view !== 'today' || S.editing) return;
+  const c2 = twoCols(); if (lastCols === null) { lastCols = c2; return; }
+  if (c2 !== lastCols && !(document.activeElement && document.activeElement.matches('input,textarea'))) { lastCols = c2; renderToday(); }
 });
 
 // ---------- статус ИИ и аудио ----------
@@ -621,6 +709,7 @@ window.addEventListener('pagehide', flush);
 (async function start() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   const back = await SY.handleRedirect();
+  await SP.init(CTX); GO.init(CTX);
   S.day = await DB.getDay(S.date);
   if (!(await DB.getMeta('onboarded', false))) renderCover(); else go('today');
   loadHoro();

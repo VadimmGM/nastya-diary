@@ -60,6 +60,12 @@ export async function putDay(day) {
   return day;
 }
 
+// Дни в промежутке дат (включительно), без чтения всего дневника
+export async function daysRange(from, to) {
+  const list = await tx('days', 'readonly', s => req(s.getAll(IDBKeyRange.bound(from, to))));
+  return list || [];
+}
+
 export async function allDays() {
   const list = await tx('days', 'readonly', s => req(s.getAll()));
   return (list || []).sort((a, b) => a.date < b.date ? 1 : -1);
@@ -118,17 +124,46 @@ export async function mergeOpory(list) {
   await tx('opory', 'readwrite', s => { for (const o of merged) s.put(o); });
 }
 
+// ---- Настройки экрана и сфер (синхронизируются по полям) ----
+export async function getCfgRaw() { return (await getMeta('cfg', null)) || {}; }
+export async function getCfg() {
+  const raw = await getCfgRaw(), out = {};
+  for (const k of Object.keys(raw)) out[k] = raw[k].v;
+  return out;
+}
+export async function setCfg(k, v) {
+  const raw = await getCfgRaw(); raw[k] = { v, t: now() }; await setMeta('cfg', raw);
+}
+export async function mergeCfg(remote = {}) {
+  const raw = await getCfgRaw();
+  for (const k of Object.keys(remote)) { const a = raw[k], b = remote[k]; if (b && (!a || (b.t || 0) > (a.t || 0))) raw[k] = b; }
+  await setMeta('cfg', raw);
+}
+
+// ---- Цели и желания ----
+export async function allGoalsRaw() { return (await getMeta('goals', null)) || []; }
+export async function allGoals() { return (await allGoalsRaw()).filter(g => !g.deleted); }
+export async function putGoal(g) {
+  g.t = now();
+  const l = await allGoalsRaw(), i = l.findIndex(x => x.id === g.id);
+  if (i >= 0) l[i] = g; else l.push(g);
+  await setMeta('goals', l);
+}
+export async function mergeGoals(list = []) { await setMeta('goals', mergeList(await allGoalsRaw(), list)); }
+
 // Полная копия всех данных
 export async function exportAll() {
   const days = await tx('days', 'readonly', s => req(s.getAll()));
   const opory = await allOporyRaw();
-  return { app: 'nastya-diary', v: 1, exported: new Date().toISOString(), days, opory };
+  return { app: 'nastya-diary', v: 1, exported: new Date().toISOString(), days, opory, cfg: await getCfgRaw(), goals: await allGoalsRaw() };
 }
 
 export async function importAll(data) {
   if (!data || data.app !== 'nastya-diary') throw new Error('Это не копия дневника');
   for (const d of data.days || []) await saveMergedDay(d);
   await mergeOpory(data.opory || []);
+  if (data.cfg) await mergeCfg(data.cfg);
+  if (data.goals) await mergeGoals(data.goals);
 }
 
 export async function persist() {
