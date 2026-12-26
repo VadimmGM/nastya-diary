@@ -151,11 +151,22 @@ export async function putGoal(g) {
 }
 export async function mergeGoals(list = []) { await setMeta('goals', mergeList(await allGoalsRaw(), list)); }
 
+// ---- Кошелёк: карты магазинов ----
+export async function allCardsRaw() { return (await getMeta('wallet', null)) || []; }
+export async function allCards() { return (await allCardsRaw()).filter(c => !c.deleted); }
+export async function putCard(c) {
+  c.t = now();
+  const l = await allCardsRaw(), i = l.findIndex(x => x.id === c.id);
+  if (i >= 0) l[i] = c; else l.push(c);
+  await setMeta('wallet', l);
+}
+export async function mergeCards(list = []) { await setMeta('wallet', mergeList(await allCardsRaw(), list)); }
+
 // Полная копия всех данных
 export async function exportAll() {
   const days = await tx('days', 'readonly', s => req(s.getAll()));
   const opory = await allOporyRaw();
-  return { app: 'nastya-diary', v: 1, exported: new Date().toISOString(), days, opory, cfg: await getCfgRaw(), goals: await allGoalsRaw() };
+  return { app: 'nastya-diary', v: 1, exported: new Date().toISOString(), days, opory, cfg: await getCfgRaw(), goals: await allGoalsRaw(), wallet: await allCardsRaw() };
 }
 
 export async function importAll(data) {
@@ -164,6 +175,7 @@ export async function importAll(data) {
   await mergeOpory(data.opory || []);
   if (data.cfg) await mergeCfg(data.cfg);
   if (data.goals) await mergeGoals(data.goals);
+  if (data.wallet) await mergeCards(data.wallet);
 }
 
 export async function persist() {

@@ -3,7 +3,7 @@
 // их видит только этот дневник, в обычном списке файлов Диска их нет.
 // Запускается только по кнопке.
 import { GOOGLE_CLIENT_ID } from './config.js';
-import { getMeta, setMeta, allDays, saveMergedDay, allOporyRaw, mergeOpory, getCfgRaw, mergeCfg, allGoalsRaw, mergeGoals } from './db.js';
+import { getMeta, setMeta, allDays, saveMergedDay, allOporyRaw, mergeOpory, getCfgRaw, mergeCfg, allGoalsRaw, mergeGoals, allCardsRaw, mergeCards } from './db.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const API = 'https://www.googleapis.com/drive/v3';
@@ -85,6 +85,7 @@ export async function sync(onStep = () => {}) {
       if (name === 'opory.json') { await mergeOpory(obj.opory || []); }
       else if (name === 'cfg.json') { await mergeCfg(obj.cfg || {}); }
       else if (name === 'goals.json') { await mergeGoals(obj.goals || []); }
+      else if (name === 'wallet.json') { await mergeCards(obj.wallet || []); }
       else if (name.startsWith('day-')) { await saveMergedDay(obj); remoteDays.set(obj.date, strip(obj)); }
       s.seen[name] = ru; pulled++;
     }
@@ -123,6 +124,15 @@ export async function sync(onStep = () => {}) {
       const u = Date.now();
       await upload(s.token, remote.get('goals.json'), 'goals.json', { goals }, u);
       s.pushed.__goals = gu; s.seen['goals.json'] = String(u); pushed++;
+    }
+
+    // кошелёк
+    const wallet = await allCardsRaw();
+    const wu = wallet.reduce((m, c) => Math.max(m, c.t || 0), 0);
+    if (wu > (s.pushed.__wallet || 0)) {
+      const u = Date.now();
+      await upload(s.token, remote.get('wallet.json'), 'wallet.json', { wallet }, u);
+      s.pushed.__wallet = wu; s.seen['wallet.json'] = String(u); pushed++;
     }
 
     s.last = Date.now();

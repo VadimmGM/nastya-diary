@@ -299,6 +299,37 @@ input[type=range]{width:100%;accent-color:var(--latte)}
 .ichip .ix{appearance:none;border:0;background:transparent;color:var(--muted);width:28px;height:28px;border-radius:50%;font-size:16px;line-height:1}
 .ichip .ix:active{background:var(--glass2)}
 
+/* Кошелёк */
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.wcard{appearance:none;position:relative;border:1px solid rgba(255,230,210,.25);border-radius:20px;aspect-ratio:1.586;padding:14px;color:var(--milk);text-align:left;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;
+  box-shadow:inset 0 1px 0 rgba(255,240,225,.35),0 12px 28px rgba(10,4,2,.45);transition:transform .15s}
+.wcard::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,235,215,.18) 45%,transparent 60%);pointer-events:none}
+.wcard b{font-size:17px;font-weight:650;line-height:1.2}
+.wcard span{font-size:13px;opacity:.85}
+.wcard i{position:absolute;right:14px;bottom:12px;font-style:normal;font-size:12px;letter-spacing:-1px;opacity:.6}
+.wcard:active{transform:scale(.97)}
+.wcol{appearance:none;width:36px;height:36px;border-radius:50%;border:2px solid transparent;padding:0}
+.wcol.on{border-color:var(--cream);box-shadow:0 0 0 2px rgba(247,235,221,.35)}
+.wthumb{width:96px;height:60px;object-fit:cover;border-radius:10px;border:1px solid var(--gline)}
+.wview{position:fixed;inset:0;z-index:12;background:rgba(20,9,4,.7);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:16px}
+.wv-in{width:100%;max-width:460px;background:#fff;color:#1a1a1a;border-radius:26px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);max-height:94dvh;overflow-y:auto}
+.wv-top{padding:16px 18px;color:var(--milk);display:flex;flex-direction:column;gap:2px}
+.wv-top b{font-size:19px}
+.wv-top .small{color:rgba(255,245,235,.85)}
+.wv-code{padding:18px 14px 6px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.wv-code svg.bar{width:100%;height:auto;max-height:180px}
+.wv-code svg.qr,.wv-code canvas{width:min(78vw,300px);height:auto;image-rendering:pixelated}
+.wv-code img{max-width:100%;border-radius:12px}
+.wv-code .small{color:#666}
+.wv-num{text-align:center;font-size:20px;letter-spacing:.08em;padding:4px 12px 2px;color:#111;word-break:break-all}
+.wv-tip{text-align:center;font-size:12px;color:#777;padding:2px 12px 0}
+.wv-acts{padding:14px 16px 18px}
+.wv-acts .btn.ghost{color:#3B2419;background:#f2e8de;border-color:#e4d3c3}
+.scan{position:fixed;inset:0;z-index:13;background:#000;display:flex;flex-direction:column}
+.scan video{flex:1;width:100%;object-fit:cover;min-height:0}
+.scan-frame{position:absolute;left:12%;right:12%;top:30%;height:26%;border:3px solid rgba(247,235,221,.9);border-radius:18px;box-shadow:0 0 0 2000px rgba(0,0,0,.35)}
+.scan-bar{position:absolute;left:0;right:0;bottom:0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;align-items:center;color:#fff;text-align:center;background:linear-gradient(transparent,rgba(0,0,0,.7))}
+
 /* Гороскоп */
 .horo{display:flex;gap:12px;align-items:flex-start}
 .horo .sign{flex:none;font-size:30px;color:var(--latte);line-height:1;padding-right:2px}

@@ -6,6 +6,7 @@ import * as AU from './audio.js';
 import * as SY from './sync.js';
 import * as SP from './spheres.js';
 import * as GO from './goals.js';
+import * as WA from './wallet.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32,6 +33,7 @@ const I = {
   right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5l7 7-7 7"/></svg>',
   sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>',
   target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>',
+  wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="6" width="17" height="13" rx="3"/><path d="M3.5 10h17M15.5 14.5h2.5"/><path d="M6 6l9-2.5 1 2.5"/></svg>',
   medal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 3l2.5 6M16 3l-2.5 6"/><circle cx="12" cy="15" r="5.5"/><path d="M12 12.5l.9 1.8 2 .3-1.4 1.4.3 2-1.8-.9-1.8.9.3-2-1.4-1.4 2-.3z" stroke-width="1.1"/></svg>'
 };
 
@@ -355,7 +357,7 @@ function updateAiMore() {
 }
 
 // ---------- навигация ----------
-const NAV = () => [['today', 'Сегодня', I.sun], ['goals', 'Цели', I.target], ['medals', 'Медали', I.medal], ['archive', 'Архив', I.archive], ['opory', 'Опоры', I.heart], ['more', 'Ещё', I.more]];
+const NAV = () => [['today', 'Сегодня', I.sun], ['goals', 'Цели', I.target], ['medals', 'Медали', I.medal], ['archive', 'Архив', I.archive], ['wallet', 'Кошелёк', I.wallet], ['opory', 'Опоры', I.heart], ['more', 'Ещё', I.more]];
 function setTabs() {
   const t = NAV();
   tabs.innerHTML = t.map(([v, l, ic]) => `<button class="${S.view === v ? 'on' : ''}" data-tab="${v}">${ic}<span>${l}</span></button>`).join('');
@@ -369,6 +371,7 @@ async function go(view) {
   if (view === 'today') { if (!S.day || S.day.date !== S.date) S.day = await DB.getDay(S.date); await SP.loadRecent(S.date); renderToday(); }
   else if (view === 'goals') await renderGoals();
   else if (view === 'medals') await renderMedals();
+  else if (view === 'wallet') { tabs.hidden = false; setTabs(); app.className = ''; app.innerHTML = await WA.render(); }
   else if (view === 'archive') await renderArchive();
   else if (view === 'opory') await renderOpory();
   else if (view === 'more') await renderMore();
@@ -519,6 +522,7 @@ app.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'INPUT') return;
   const act = b.dataset.act, noteEl = b.closest('.note'), nid = noteEl && noteEl.dataset.id;
   if (act.startsWith('g-')) { await GO.handle(act, b); return; }
+  if (act === 'w-add' || act === 'w-open') { await WA.handle(act, b); return; }
   if (act.startsWith('edit-') && act !== 'edit-screen' && act !== 'edit-screen-more') { if (await SP.handleEdit(act, b)) renderToday(); return; }
   if (S.day && await SP.handle(act, b)) { updateHead(); return; }
   switch (act) {
@@ -700,7 +704,7 @@ window.addEventListener('pagehide', flush);
 (async function start() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   const back = await SY.handleRedirect();
-  await SP.init(CTX); GO.init(CTX);
+  await SP.init(CTX); GO.init(CTX); WA.init(CTX);
   S.day = await DB.getDay(S.date);
   if (!(await DB.getMeta('onboarded', false))) renderCover(); else go('today');
   loadHoro();
