@@ -293,6 +293,12 @@ input[type=range]{width:100%;accent-color:var(--latte)}
 .mtile:not(.got) .md{filter:grayscale(1)}
 .mtile .pbar{width:100%}
 
+/* Пример цели с крестиком */
+.ichip{display:inline-flex;align-items:center;border:1px solid var(--gline);background:var(--glass2);border-radius:999px;padding-right:2px}
+.ichip .chip{border:0;background:transparent;padding-right:4px}
+.ichip .ix{appearance:none;border:0;background:transparent;color:var(--muted);width:28px;height:28px;border-radius:50%;font-size:16px;line-height:1}
+.ichip .ix:active{background:var(--glass2)}
+
 /* Гороскоп */
 .horo{display:flex;gap:12px;align-items:flex-start}
 .horo .sign{flex:none;font-size:30px;color:var(--latte);line-height:1;padding-right:2px}

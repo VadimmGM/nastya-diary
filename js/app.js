@@ -168,21 +168,12 @@ function composerHTML() {
 const EXTRA = {
   horo: () => ({ body: horoHTML() }),
   morning: () => {
+    // по просьбе 26.12.2026: только манифест дня и аудио-настройка (старые поля в базе сохраняются, просто не показываются)
     const state = F('state'), practice = AU.MORNING_STATES.includes(state) ? state : 'Спокойствие';
-    return { body: `<p class="sub">1–2 минуты: как ты и чего ждёшь от дня.</p>
-    <div class="row" style="align-items:flex-start"><textarea class="grow" id="morning" data-f="morning" placeholder="Как ты сейчас? Чего ждёшь от сегодня?">${esc(F('morning'))}</textarea>${mic('morning')}</div>
-    <span class="label">Состояние → Поведение → Шаг</span>
-    <div class="chips">${AU.MORNING_STATES.map(x => `<button class="chip ${x === state ? 'on' : ''}" data-act="state" data-v="${x}">${x}</button>`).join('')}</div>
-    <div class="formula" style="margin-top:10px">
-      <input type="text" data-f="state" value="${esc(state)}" placeholder="Состояние: как я хочу себя чувствовать" aria-label="Состояние">
-      <input type="text" data-f="behavior" value="${esc(F('behavior'))}" placeholder="Поведение: как я действую сегодня" aria-label="Поведение">
-      <input type="text" data-f="step" value="${esc(F('step'))}" placeholder="Шаг: первый маленький шаг" aria-label="Шаг">
-    </div>
-    <span class="label">Главные фокусы, до трёх</span>
-    ${[1, 2, 3].map(i => `<input type="text" class="bare" data-f="focus${i}" value="${esc(F('focus' + i))}" placeholder="${i}." aria-label="Фокус ${i}">`).join('')}
+    return { body: `<p class="sub">Одна строка на день и пара минут настройки.</p>
     <span class="label">Манифест дня</span>
     <textarea class="manifest bare" id="manifest" data-f="manifest" rows="2" placeholder="Я действую ясно и спокойно, выбирая главное без лишней суеты.">${esc(F('manifest'))}</textarea>
-    <div class="row" style="margin-top:6px"><button class="chip sm" data-act="suggest-manifest">Подсказать формулу</button><span class="grow"></span><button class="icon" data-act="star-manifest" aria-label="Манифест в опоры">${I.star}</button></div>
+    <div class="row" style="margin-top:6px"><button class="chip sm" data-act="suggest-manifest">Подсказать формулу</button><span class="grow"></span>${mic('manifest')}<button class="icon" data-act="star-manifest" aria-label="Манифест в опоры">${I.star}</button></div>
     ${player(practice)}` };
   },
   photos: () => ({ body: `<p class="sub">Кадры, которые хочется сохранить в этом листе.</p><div class="photos" id="photos">${photosHTML()}</div>` }),
@@ -241,7 +232,7 @@ function renderToday() {
     <div class="th-r">${weekHTML()}${scoreHTML()}</div>
   </header>
   <div class="quickbar"><span class="spark" aria-hidden="true">✦</span><input type="text" id="quick" enterkeyhint="done" placeholder="Расскажи про день: «выпила витамины, 2 стакана, зал»" aria-label="Расскажи про день">${mic('quick')}<button class="qbtn" data-act="quick">Готово</button></div>
-  <div class="toolrow">${!today ? `<button class="pill btnp" data-act="to-today">← К сегодня</button>` : today && empty ? `<button class="pill btnp" data-act="go" data-to="morning">Утренняя настройка</button><button class="pill btnp" data-act="go" data-to="flowtext">Выгрузить мысли</button>` : ''}
+  <div class="toolrow">${!today ? `<button class="pill btnp" data-act="to-today">← К сегодня</button>` : today && empty ? `<button class="pill btnp" data-act="go" data-to="manifest">Манифест дня</button><button class="pill btnp" data-act="go" data-to="flowtext">Выгрузить мысли</button>` : ''}
     <span class="grow"></span><button class="pill btnp" data-act="edit-screen">${S.editing ? '✓ Готово' : '✎ Изменить экран'}</button></div>
   ${S.editing ? `<div class="cols one"><div class="col">${SP.editHTML()}</div></div>` : cardsHTML()}`;
   updateAiStat();

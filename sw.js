@@ -1,6 +1,6 @@
 // Офлайн-работа: сохраняет само приложение на устройстве.
 // Модель ИИ хранит отдельно библиотека WebLLM, гороскоп берётся из сети, когда она есть.
-const V = 'diary-v5';
+const V = 'diary-v6';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/app.js', 'js/db.js', 'js/ai.js', 'js/fallback.js', 'js/audio.js', 'js/sync.js', 'js/config.js', 'js/spheres.js', 'js/goals.js', 'js/llm-worker.js',

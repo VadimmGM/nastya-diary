@@ -26,8 +26,18 @@ function ring(p) {
   return `<svg class="ring" viewBox="0 0 112 112" aria-hidden="true"><circle cx="56" cy="56" r="${r}" class="rb" stroke-width="10"/><circle cx="56" cy="56" r="${r}" class="rf" stroke-width="10" stroke-dasharray="${L.toFixed(1)}" stroke-dashoffset="${(L * (1 - p)).toFixed(1)}" transform="rotate(-90 56 56)"/></svg>`;
 }
 
+// Скрытые сферы и примеры — в настройках (синхронизируются вместе с остальными)
+async function hiddenSets() {
+  const cfg = await DB.getCfg();
+  return { sph: new Set(cfg.goalSphHidden || []), idea: new Set(cfg.goalIdeaHidden || []) };
+}
+const ideaKey = (sid, t) => sid + '|' + t;
+
 export async function render() {
   const S = C.S, all = await DB.allGoals();
+  const hid = await hiddenSets(); C.hidSph = hid.sph;
+  const shown = SPHERES.filter(s => !hid.sph.has(s.id));
+  const hiddenCount = hid.sph.size + hid.idea.size;
   const kind = S.gkind || 'goal';
   const goals = all.filter(g => g.kind !== 'wish'), wishes = all.filter(g => g.kind === 'wish');
   const avg = goals.length ? goals.reduce((m, g) => m + progress(g), 0) / goals.length : 0;
@@ -39,11 +49,13 @@ export async function render() {
       <p><b>${wishes.length}</b> ${wishes.length === 1 ? 'желание' : wishes.length > 1 && wishes.length < 5 ? 'желания' : 'желаний'} · <b>${wishes.filter(g => g.done).length}</b> сбылось</p>
       <button class="gbtn" data-act="g-new" style="margin-top:10px">+ ${kind === 'wish' ? 'Желание' : 'Цель'}</button></div></section>
     <div class="seg"><button class="${kind === 'goal' ? 'on' : ''}" data-act="g-kind" data-v="goal">Цели</button><button class="${kind === 'wish' ? 'on' : ''}" data-act="g-kind" data-v="wish">Желания</button></div>
-    <div class="cols1">${SPHERES.map(s => {
+    <div class="cols1">${shown.map(s => {
       const l = list.filter(g => (g.sphere || 'soul') === s.id);
-      return `<section class="gc"><header class="gh"><span class="gi">${s.i}</span><h3>${esc(s.t)}</h3><span class="gr">${l.length ? `<span class="pill">${l.filter(g => g.done).length}/${l.length}</span>` : ''}<button class="pill btnp" data-act="g-new" data-s="${s.id}">+</button></span></header>
-        ${l.length ? l.map(g => goalHTML(g)).join('') : `<div class="chips">${s.ideas.map(x => `<button class="chip sm" data-act="g-idea" data-s="${s.id}" data-t="${esc(x)}">${esc(x)}</button>`).join('')}</div>`}</section>`;
-    }).join('')}</div>`;
+      const ideas = s.ideas.filter(x => !hid.idea.has(ideaKey(s.id, x)));
+      return `<section class="gc"><header class="gh"><span class="gi">${s.i}</span><h3>${esc(s.t)}</h3><span class="gr">${l.length ? `<span class="pill">${l.filter(g => g.done).length}/${l.length}</span>` : ''}<button class="pill btnp" data-act="g-new" data-s="${s.id}" aria-label="Добавить">+</button><button class="pill btnp" data-act="g-sph-hide" data-s="${s.id}" aria-label="Убрать сферу «${esc(s.t)}»">×</button></span></header>
+        ${l.length ? l.map(g => goalHTML(g)).join('') : ideas.length ? `<p class="small" style="margin-bottom:8px">Примеры: нажми, чтобы сделать целью, × — убрать пример.</p><div class="chips">${ideas.map(x => `<span class="ichip"><button class="chip sm" data-act="g-idea" data-s="${s.id}" data-t="${esc(x)}">${esc(x)}</button><button class="ix" data-act="g-idea-hide" data-s="${s.id}" data-t="${esc(x)}" aria-label="Убрать пример «${esc(x)}»">×</button></span>`).join('')}</div>` : '<p class="small">Пока пусто. Нажми «+», чтобы добавить своё.</p>'}</section>`;
+    }).join('')}</div>
+    ${hiddenCount ? `<div class="toolrow"><span class="grow"></span><button class="pill btnp" data-act="g-unhide">Вернуть убранное (${hiddenCount})</button></div>` : ''}`;
 }
 
 function goalHTML(g) {
@@ -74,7 +86,7 @@ function editor(g) {
   C.sheet(`<h3>${isNew ? (g.kind === 'wish' ? 'Новое желание' : 'Новая цель') : 'Изменить'}</h3>
     <div class="seg" style="margin:4px 0 10px"><button class="${g.kind !== 'wish' ? 'on' : ''}" data-k="goal">Цель</button><button class="${g.kind === 'wish' ? 'on' : ''}" data-k="wish">Желание</button></div>
     <input type="text" id="gt" value="${esc(g.title)}" placeholder="Что хочу в 2027?">
-    <span class="label">Сфера</span><select id="gs">${SPHERES.map(s => `<option value="${s.id}" ${s.id === g.sphere ? 'selected' : ''}>${s.i} ${esc(s.t)}</option>`).join('')}</select>
+    <span class="label">Сфера</span><select id="gs">${SPHERES.filter(s => !C.hidSph || !C.hidSph.has(s.id) || s.id === g.sphere).map(s => `<option value="${s.id}" ${s.id === g.sphere ? 'selected' : ''}>${s.i} ${esc(s.t)}</option>`).join('')}</select>
     <span class="label">К какому месяцу</span><select id="gd"><option value="">Без срока</option>${months.map(m => `<option value="${m}" ${m === g.due ? 'selected' : ''}>${esc(monthLabel(m))}</option>`).join('')}</select>
     <span class="label">Зачем мне это (по желанию)</span><textarea id="gn" placeholder="Как я буду себя чувствовать, когда это случится?">${esc(g.note)}</textarea>
     ${isNew ? `<span class="label" data-steps-l>Первые шаги, каждый с новой строки</span><textarea id="gst" data-steps-l placeholder="Например:\nНайти студию рядом с домом\nКупить коврик"></textarea>` : ''}
@@ -102,6 +114,17 @@ export async function handle(act, b) {
     case 'g-kind': C.S.gkind = b.dataset.v; break;
     case 'g-new': editor({ sphere: b.dataset.s || 'health' }); return true;
     case 'g-idea': editor({ sphere: b.dataset.s, title: b.dataset.t }); return true;
+    case 'g-idea-hide': {
+      const cfg = await DB.getCfg(), l = new Set(cfg.goalIdeaHidden || []);
+      l.add(ideaKey(b.dataset.s, b.dataset.t)); await DB.setCfg('goalIdeaHidden', [...l]); break;
+    }
+    case 'g-sph-hide': {
+      const sid = b.dataset.s, s = sp(sid), mine = all.filter(x => (x.sphere || 'soul') === sid);
+      if (mine.length && !(await C.ask(`Убрать сферу «${s.t}»? Её цели (${mine.length}) не удалятся, их можно вернуть кнопкой «Вернуть убранное».`, 'Убрать'))) return true;
+      const cfg = await DB.getCfg(), l = new Set(cfg.goalSphHidden || []);
+      l.add(sid); await DB.setCfg('goalSphHidden', [...l]); break;
+    }
+    case 'g-unhide': await DB.setCfg('goalSphHidden', []); await DB.setCfg('goalIdeaHidden', []); C.toast('Все сферы и примеры вернулись'); break;
     case 'g-open': C.S.gopen = C.S.gopen === id ? null : id; break;
     case 'g-edit': editor(g); return true;
     case 'g-done': g.done = !g.done; await DB.putGoal(g); if (g.done) C.toast(g.kind === 'wish' ? 'Сбылось! 🤎' : 'Цель достигнута! 🤎'); break;
