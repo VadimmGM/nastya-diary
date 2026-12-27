@@ -47,14 +47,13 @@ export const CARDS = {
   blog: { t: 'Блог и контент', i: '🎬', w: 4 },
   money: { t: 'Деньги', i: '🪙', w: 4 },
   streak: { t: 'Серия', i: '🔥', w: 2 },
-  medals: { t: 'Медали недели', i: '🏅', w: 2 },
   quote: { t: 'Мысль дня', i: '❝', w: 2 },
   breath: { t: 'Дыхание', i: '🫧', w: 2 },
   focus: { t: 'Фокус', i: '⏳', w: 2 },
   cycle: { t: 'Цикл', i: '🌸', w: 3 },
   evening: { t: 'Вечерний итог', i: '🕯️', w: 10 }
 };
-export const DEFAULT_ORDER = ['plan', 'morning', 'horo', 'water', 'sleep', 'steps', 'move', 'supp', 'weather', 'read', 'flow', 'photos', 'habits', 'week', 'people', 'blog', 'money', 'streak', 'medals', 'quote', 'breath', 'focus', 'evening', 'cycle'];
+export const DEFAULT_ORDER = ['plan', 'morning', 'horo', 'water', 'sleep', 'steps', 'move', 'supp', 'weather', 'read', 'flow', 'photos', 'habits', 'week', 'people', 'blog', 'money', 'streak', 'quote', 'breath', 'focus', 'evening', 'cycle'];
 const DEFAULT_HIDDEN = ['cycle'];
 
 export function order() {
@@ -256,7 +255,7 @@ R.habits = () => {
     body: l.length ? l.map(h => {
       const n = streak(d => !!(d && (DB.fv(d, 'w.hab', {}) || {})[h.id]));
       const nx = nextMedal(n), prev = [...MEDAL_STEPS].reverse().find(x => x <= n) || 0;
-      return `<div class="hrow"><div class="ht"><b>${esc(h.name)}</b><span class="small">${nx ? `Следующая медаль через ${nx - n} ${plural(nx - n, 'день', 'дня', 'дней')}` : 'Все медали собраны'}</span>${bar(nx ? (n - prev) / (nx - prev) : 1, 'thin')}</div>
+      return `<div class="hrow"><div class="ht"><b>${esc(h.name)}</b><span class="small">${nx ? `До цели ${nx - n} ${plural(nx - n, 'день', 'дня', 'дней')}` : 'Все цели пройдены'}</span>${bar(nx ? (n - prev) / (nx - prev) : 1, 'thin')}</div>
         <div class="hn"><b>${n}</b><span class="small">${plural(n, 'день', 'дня', 'дней')}</span></div>${check(!!o[h.id], 'hab', `data-id="${esc(h.id)}"`, h.name + ': держусь сегодня')}</div>`;
     }).join('') : '<p class="empty">Добавь привычки, от которых хочешь отказаться.</p>'
   };
@@ -312,7 +311,7 @@ const QUOTES = [
 ];
 R.quote = () => {
   const d = new Date(C.S.date + 'T12:00:00'), i = (d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate()) % QUOTES.length;
-  return { right: `<button class="pill btnp" data-act="quote-star" data-i="${i}" aria-label="В опоры">☆</button>`, body: `<p class="quote">${esc(QUOTES[i])}</p>` };
+  return { right: ``, body: `<p class="quote">${esc(QUOTES[i])}</p>` };
 };
 
 R.breath = () => ({ body: `<div class="brrow"><button class="bball" data-act="breath">Нажми</button><p class="small">Минута дыхания: вдох на 4, выдох на 6.</p></div>` });

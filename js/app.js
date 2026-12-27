@@ -134,7 +134,7 @@ function noteHTML(n) {
     ${n.card ? `<div class="cheat">${esc(n.card)}</div>` : ''}
     ${n.ess && n.text.length > 160 ? `<div class="ess"><b>Суть:</b> ${esc(n.ess)}</div>` : ''}
     ${n.rep ? `<div class="rep">${esc(n.rep)}</div>` : ''}
-    <div class="acts"><button class="icon" data-act="star-note" aria-label="В опоры">${I.star}</button><button class="icon" data-act="del-note" aria-label="Удалить">${I.trash}</button></div>
+    <div class="acts"><button class="icon" data-act="del-note" aria-label="Удалить">${I.trash}</button></div>
   </article>`;
 }
 function notesHTML() {
@@ -175,7 +175,7 @@ const EXTRA = {
     return { body: `<p class="sub">Одна строка на день и пара минут настройки.</p>
     <span class="label">Манифест дня</span>
     <textarea class="manifest bare" id="manifest" data-f="manifest" rows="2" placeholder="Я действую ясно и спокойно, выбирая главное без лишней суеты.">${esc(F('manifest'))}</textarea>
-    <div class="row" style="margin-top:6px"><button class="chip sm" data-act="suggest-manifest">Подсказать формулу</button><span class="grow"></span>${mic('manifest')}<button class="icon" data-act="star-manifest" aria-label="Манифест в опоры">${I.star}</button></div>
+    <div class="row" style="margin-top:6px"><button class="chip sm" data-act="suggest-manifest">Подсказать формулу</button><span class="grow"></span>${mic('manifest')}</div>
     ${player(practice)}` };
   },
   photos: () => ({ body: `<p class="sub">Кадры, которые хочется сохранить в этом листе.</p><div class="photos" id="photos">${photosHTML()}</div>` }),
@@ -357,7 +357,7 @@ function updateAiMore() {
 }
 
 // ---------- навигация ----------
-const NAV = () => [['today', 'Сегодня', I.sun], ['goals', 'Цели', I.target], ['medals', 'Медали', I.medal], ['archive', 'Архив', I.archive], ['wallet', 'Кошелёк', I.wallet], ['opory', 'Опоры', I.heart], ['more', 'Ещё', I.more]];
+const NAV = () => [['today', 'Сегодня', I.sun], ['goals', 'Цели', I.target], ['archive', 'Архив', I.archive], ['wallet', 'Кошелёк', I.wallet], ['more', 'Ещё', I.more]];
 function setTabs() {
   const t = NAV();
   tabs.innerHTML = t.map(([v, l, ic]) => `<button class="${S.view === v ? 'on' : ''}" data-tab="${v}">${ic}<span>${l}</span></button>`).join('');
@@ -367,13 +367,12 @@ function setTabs() {
 }
 async function go(view) {
   flush();
+  if (view === 'medals' || view === 'opory') view = 'today';
   S.view = view;
   if (view === 'today') { if (!S.day || S.day.date !== S.date) S.day = await DB.getDay(S.date); await SP.loadRecent(S.date); renderToday(); }
   else if (view === 'goals') await renderGoals();
-  else if (view === 'medals') await renderMedals();
   else if (view === 'wallet') { tabs.hidden = false; setTabs(); app.className = ''; app.innerHTML = await WA.render(); }
   else if (view === 'archive') await renderArchive();
-  else if (view === 'opory') await renderOpory();
   else if (view === 'more') await renderMore();
   window.scrollTo(0, 0);
 }
